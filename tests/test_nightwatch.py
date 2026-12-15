@@ -61,10 +61,16 @@ class SteamDiscoveryTests(unittest.TestCase):
                 '</div><div class="search_name"><span class="title">Giveaway</span></div></a>'
                 '<a class="search_result_row" data-ds-appid="102" href="/app/102/">'
                 '<div class="discount_pct">-50%</div><span class="title">Sale</span></a>')
-        client._json = lambda _url: {"total_count": 2, "results_html": html}
+        client._get = lambda _url: html.encode("utf-8")
         rows = client.discover()
         self.assertEqual([r["appid"] for r in rows], [101])
         self.assertEqual(rows[0]["name"], "Giveaway")
+
+    def test_unexpected_search_page_is_not_reported_as_empty_results(self):
+        client = SteamClient()
+        client._get = lambda _url: b'{"desc":"","items":[]}'
+        with self.assertRaisesRegex(Exception, "expected results section"):
+            client.discover()
 
     def test_detail_response_shape_is_unwrapped(self):
         client = SteamClient()
