@@ -42,6 +42,16 @@ LOG_PATH = Path(os.getenv("LOG_PATH", "logs/nightwatch.log"))
 if not LOG_PATH.is_absolute():
     LOG_PATH = ROOT / LOG_PATH
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+NOTIFY_EMPTY_SCANS = _bool_env("NOTIFY_EMPTY_SCANS", True)
 REQUEST_TIMEOUT = _int_env("REQUEST_TIMEOUT", 20, 5)
 APPDETAILS_LIMIT = _int_env("APPDETAILS_LIMIT", 60, 1)
 APPDETAILS_DELAY = max(0.25, float(os.getenv("APPDETAILS_DELAY", "1.5")))
