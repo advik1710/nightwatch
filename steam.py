@@ -127,7 +127,7 @@ class SteamClient:
         seen_rows = 0
         for page in range(max_pages):
             params = {"start": page * 50, "count": 50, "specials": 1,
-                      "category1": 998, "maxprice": 0,
+                      "category1": 998, "maxprice": "free", "ndl": 1,
                       "cc": self.region, "l": "english"}
             url = config.STEAM_BASE + "/search/?" + urlencode(params)
             try:
