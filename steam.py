@@ -122,28 +122,37 @@ class SteamClient:
             raise SteamError(f"Steam returned invalid JSON: {type(exc).__name__}") from None
 
     def discover(self, max_pages: int = 40) -> list[dict[str, Any]]:
-        """Scan specials pages; Steam's search endpoint may cap/filter results."""
+        """Scan Steam's paginated specials HTML and keep only 100% discounts."""
         found: dict[int, dict[str, Any]] = {}
+        seen_rows = 0
         for page in range(max_pages):
-            params = {"query": "", "start": page * 50, "count": 50, "specials": 1,
-                      "filter": "discount", "maxprice": 0, "json": 1,
+            params = {"start": page * 50, "count": 50, "specials": 1,
+                      "category1": 998, "maxprice": 0,
                       "cc": self.region, "l": "english"}
-            url = config.STEAM_BASE + "/search/results/?" + urlencode(params)
-            payload = self._json(url)
-            if not isinstance(payload, dict):
-                raise SteamError("Steam search response had an unexpected shape")
-            total = int(payload.get("total_count") or 0)
-            html = payload.get("results_html") or ""
+            url = config.STEAM_BASE + "/search/?" + urlencode(params)
+            try:
+                html = self._get(url).decode("utf-8")
+            except UnicodeDecodeError:
+                raise SteamError("Steam search page was not valid UTF-8") from None
+            raw_rows = html.count("search_result_row")
             parser = _Rows()
             parser.feed(html)
             rows = [r for r in parser.rows if r.get("appid")]
+            if raw_rows and not rows:
+                raise SteamError("Steam search page contained result markers but no parseable cards")
+            if not raw_rows and page == 0 and "search_resultsRows" not in html:
+                raise SteamError("Steam search page did not contain the expected results section")
+            seen_rows += len(rows)
             for row in rows:
                 if row.get("discount_percent") == 100:
                     row["store_url"] = row.get("url") or f"{config.STEAM_BASE}/app/{row['appid']}/"
                     found[row["appid"]] = row
-            if not rows or (page + 1) * 50 >= total:
+            if len(rows) < 50:
                 break
-            time.sleep(0.5)
+            time.sleep(1.0)
+        else:
+            log.warning("Steam specials scan reached its %d-page cap; results may be incomplete", max_pages)
+        log.info("Steam search returned %d cards; %d had a 100%% discount", seen_rows, len(found))
         return list(found.values())
 
     def details(self, appid: int) -> dict[str, Any] | None:
