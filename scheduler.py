@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import config
 from classifier import classify_offer
 from database import Database
-from discord_notify import send_offer
+from discord_notify import send_empty_scan, send_offer
 from steam import SteamClient, money
 
 log = logging.getLogger("nightwatch.scheduler")
@@ -26,14 +26,17 @@ def scan_once(db: Database, steam: SteamClient, dry_run: bool = False) -> tuple[
     log.info("Found %d candidates with a 100%% discount", len(listings))
     eligible = 0
     sent = 0
+    verification_failures = 0
     for i, listing in enumerate(listings[:config.APPDETAILS_LIMIT]):
         appid = listing["appid"]
         try:
             details = steam.details(appid)
         except Exception as exc:
             log.warning("App %s detail lookup failed: %s", appid, exc)
+            verification_failures += 1
             continue
         if not details:
+            verification_failures += 1
             continue
         if details.get("type") != "game" or (details.get("release_date") or {}).get("coming_soon"):
             log.info("Skipping non-game or unreleased app %s", appid)
@@ -64,6 +67,13 @@ def scan_once(db: Database, steam: SteamClient, dry_run: bool = False) -> tuple[
                 except Exception as exc:
                     log.error("Discord delivery failed for %s: %s", appid, exc)
         time.sleep(config.APPDETAILS_DELAY)
+    if eligible == 0 and not dry_run and config.NOTIFY_EMPTY_SCANS and verification_failures == 0:
+        try:
+            send_empty_scan(len(listings), datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            sent += 1
+            log.info("Discord no-offer heartbeat delivered")
+        except Exception as exc:
+            log.error("Discord heartbeat failed: %s", exc)
     log.info("Scan complete: %d qualifying new offers, %d notifications sent", eligible, sent)
     return eligible, sent
 
