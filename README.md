@@ -63,6 +63,8 @@ SQLite is created automatically at `data/nightwatch.db`, with WAL journaling, fu
 - Discord failures: check webhook validity and channel permissions. Logs report status/error types but never print the webhook URL.
 - Database trouble: stop the process before copying `data/nightwatch.db`; preserve the database and any `-wal`/`-shm` files together. Do not delete it to “fix” history.
 
+By default, each successful scan with no new confirmed offer sends a Discord heartbeat embed (up to 96 per day at the default 15-minute interval). Set `NOTIFY_EMPTY_SCANS=false` in `.env` to turn these off. New qualifying offers include an `@everyone` mention; Discord will only notify everyone if the webhook/channel has permission to mention `@everyone`.
+
 ## Development checks
 
 Run the local suite with `python3 -m unittest discover -s tests -v`. It covers classification boundaries and SQLite persistence/deduplication. Live Steam access and Discord delivery are deliberately separate manual checks (`--test` and `--test-discord`) and require network access/configuration.
