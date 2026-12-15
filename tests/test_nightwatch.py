@@ -55,16 +55,18 @@ class DatabaseTests(unittest.TestCase):
 class SteamDiscoveryTests(unittest.TestCase):
     def test_search_cards_yield_only_full_discount_candidates(self):
         client = SteamClient()
+        requested_urls = []
         html = ('<a class="search_result_row" data-ds-appid="101" href="https://store.steampowered.com/app/101/">'
                 '<div class="discount_pct">-100%</div><div class="discount_prices">'
                 '<div class="discount_original_price">AED 10</div><div class="discount_final_price">Free</div>'
                 '</div><div class="search_name"><span class="title">Giveaway</span></div></a>'
                 '<a class="search_result_row" data-ds-appid="102" href="/app/102/">'
                 '<div class="discount_pct">-50%</div><span class="title">Sale</span></a>')
-        client._get = lambda _url: html.encode("utf-8")
+        client._get = lambda url: requested_urls.append(url) or html.encode("utf-8")
         rows = client.discover()
         self.assertEqual([r["appid"] for r in rows], [101])
         self.assertEqual(rows[0]["name"], "Giveaway")
+        self.assertIn("maxprice=free", requested_urls[0])
 
     def test_unexpected_search_page_is_not_reported_as_empty_results(self):
         client = SteamClient()
