@@ -140,8 +140,13 @@ class SteamClient:
             rows = [r for r in parser.rows if r.get("appid")]
             if raw_rows and not rows:
                 raise SteamError("Steam search page contained result markers but no parseable cards")
-            if not raw_rows and page == 0 and "search_resultsRows" not in html:
-                raise SteamError("Steam search page did not contain the expected results section")
+            count_match = re.search(r"([\d,]+)\s+results? match your search", html, re.I)
+            if not raw_rows:
+                if count_match:
+                    total = int(count_match.group(1).replace(",", ""))
+                    if total == 0 or page * 50 >= total:
+                        break
+                raise SteamError("Steam search page had no cards and no valid empty-results count")
             seen_rows += len(rows)
             for row in rows:
                 if row.get("discount_percent") == 100:
