@@ -41,6 +41,25 @@ def send_offer(offer: dict) -> None:
              "footer": {"text": "NIGHTWATCH AUTOMATED INTELLIGENCE • Steam monitoring system v1.0"}}
     if offer.get("image"):
         embed["image"] = {"url": offer["image"]}
+    _safe_send(config.DISCORD_WEBHOOK_URL, {
+        "content": "@everyone",
+        "embeds": [embed],
+        "allowed_mentions": {"parse": ["everyone"]},
+    })
+
+
+def send_empty_scan(candidates_checked: int, detected_at: str) -> None:
+    """Send a quiet heartbeat when a successful scan found no new offer."""
+    if not config.DISCORD_WEBHOOK_URL:
+        raise RuntimeError("DISCORD_WEBHOOK_URL is not configured")
+    embed = {
+        "title": "NIGHTWATCH // NO NEW FREE GAME",
+        "description": ("No new free-to-keep games found in this scan.\n"
+                        f"100% discount candidates checked: {candidates_checked}\n"
+                        f"Scanned: {detected_at}"),
+        "color": 0x8A8A8A,
+        "footer": {"text": "NIGHTWATCH AUTOMATED INTELLIGENCE • Steam monitoring system v1.0"},
+    }
     _safe_send(config.DISCORD_WEBHOOK_URL, {"embeds": [embed], "allowed_mentions": {"parse": []}})
 
 
