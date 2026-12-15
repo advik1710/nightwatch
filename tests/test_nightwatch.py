@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import json
 from pathlib import Path
 from io import BytesIO
 from unittest.mock import patch, MagicMock
@@ -7,7 +8,8 @@ from urllib.error import HTTPError
 
 from classifier import classify_offer
 from database import Database
-from discord_notify import _safe_send
+from discord_notify import _safe_send, send_empty_scan, send_offer
+from scheduler import scan_once
 from steam import SteamClient, SteamError
 
 
@@ -104,6 +106,47 @@ class DiscordPayloadTests(unittest.TestCase):
         sent = request.call_args.args[0]
         self.assertEqual(sent.get_method(), "POST")
         self.assertIn(b'"embeds": []', sent.data)
+
+    def test_offer_allows_everyone_ping(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 204
+        offer = {"title": "Example", "original_price": 1200, "discount_percent": 100,
+                 "detected_at": "2030-01-01T00:00:00+00:00",
+                 "store_url": "https://store.steampowered.com/app/10/"}
+        with patch("discord_notify.config.DISCORD_WEBHOOK_URL", "https://discord.invalid/webhook/x"), \
+             patch("discord_notify.urlopen", return_value=response) as request:
+            send_offer(offer)
+        payload = json.loads(request.call_args.args[0].data)
+        self.assertEqual(payload["content"], "@everyone")
+        self.assertEqual(payload["allowed_mentions"]["parse"], ["everyone"])
+
+    def test_no_offer_heartbeat_does_not_ping_everyone(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 204
+        with patch("discord_notify.config.DISCORD_WEBHOOK_URL", "https://discord.invalid/webhook/x"), \
+             patch("discord_notify.urlopen", return_value=response) as request:
+            send_empty_scan(0, "2030-01-01T00:00:00+00:00")
+        payload = json.loads(request.call_args.args[0].data)
+        self.assertNotIn("content", payload)
+        self.assertEqual(payload["allowed_mentions"]["parse"], [])
+
+
+class EmptyScanNotificationTests(unittest.TestCase):
+    class EmptySteam:
+        def discover(self):
+            return []
+
+    def test_completed_empty_scan_sends_heartbeat_by_default(self):
+        with patch("scheduler.send_empty_scan") as heartbeat, \
+             patch("scheduler.config.NOTIFY_EMPTY_SCANS", True):
+            eligible, sent = scan_once(object(), self.EmptySteam())
+        self.assertEqual((eligible, sent), (0, 1))
+        heartbeat.assert_called_once()
+
+    def test_dry_scan_never_sends_heartbeat(self):
+        with patch("scheduler.send_empty_scan") as heartbeat:
+            scan_once(object(), self.EmptySteam(), dry_run=True)
+        heartbeat.assert_not_called()
 
 
 if __name__ == "__main__":
