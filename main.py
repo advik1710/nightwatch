@@ -66,7 +66,7 @@ def main() -> int:
             send_test()
             logging.info("Discord test notification delivered")
             return 0
-        if not config.DISCORD_WEBHOOK_URL:
+        if not args.test and not config.DISCORD_WEBHOOK_URL:
             raise RuntimeError("DISCORD_WEBHOOK_URL is required for live monitoring; set it in .env")
         steam = SteamClient()
         if args.test or args.scan_once:
