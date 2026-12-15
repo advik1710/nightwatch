@@ -71,8 +71,13 @@ class SteamDiscoveryTests(unittest.TestCase):
     def test_unexpected_search_page_is_not_reported_as_empty_results(self):
         client = SteamClient()
         client._get = lambda _url: b'{"desc":"","items":[]}'
-        with self.assertRaisesRegex(Exception, "expected results section"):
+        with self.assertRaisesRegex(Exception, "no valid empty-results count"):
             client.discover()
+
+    def test_valid_empty_search_page_returns_zero_candidates(self):
+        client = SteamClient()
+        client._get = lambda _url: b'<div class="search_results_count">0 results match your search.</div>'
+        self.assertEqual(client.discover(), [])
 
     def test_detail_response_shape_is_unwrapped(self):
         client = SteamClient()
